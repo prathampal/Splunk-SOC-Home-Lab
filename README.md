@@ -1,14 +1,19 @@
-# Splunk-SOC-Home-Lab
+# SOC and Active Directory Home Lab
 
-A SOC home lab built on Splunk Enterprise, plus a practice site where anyone can work a shift of alerts in the browser.
+Two security labs built on Splunk Enterprise, each with a practice site that runs in the browser. Nothing to install to practise.
 
-**[Practise on the site](https://prathampal.github.io/Splunk-SOC-Home-Lab/)**: triage 16 alerts from one day at a made-up company, search the logs with SPL, and find out what you missed. Nothing to install.
+| Lab | What you do | Practice site | Set it up |
+|---|---|---|---|
+| **SOC** | Triage 16 alerts from Linux, Windows, network and web logs. 12 detections | [First Shift](https://prathampal.github.io/Splunk-SOC-Home-Lab/) | [Run it](#run-it) |
+| **Active Directory** | Follow an attacker through a Windows domain in 18 alerts, then close their routes. 10 detections | [Second Shift](https://prathampal.github.io/Splunk-SOC-Home-Lab/ad/) | [Guide](active-directory/README.md) |
 
-![The practice site: a queue of alerts on the left and an investigation on the right](docs/screenshot.png)
+![SOC practice site: a queue of alerts on the left and an investigation on the right](docs/screenshot.png)
 
-**New: [Active Directory lab](active-directory/README.md)**, a weak Windows domain with 10 detections of its own and [a second practice site](https://prathampal.github.io/Splunk-SOC-Home-Lab/ad/).
+![Active Directory practice site: a map of the routes to the whole domain](active-directory/screenshot.png)
 
-## What's in the lab
+The rest of this page covers the SOC lab. The Active Directory lab has [its own guide](active-directory/README.md).
+
+## What's in the SOC lab
 
 ```
  attacker ──nmap, hydra──▶ target (weak SSH server)      isolated network, no internet

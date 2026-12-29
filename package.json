@@ -1,5 +1,5 @@
 {
-  "name": "splunk-soc-home-lab",
+  "name": "soc-ad-home-lab",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20" },
