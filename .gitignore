@@ -1,0 +1,6 @@
+.env
+node_modules/
+data/live/
+splunk/soc_lab/local/
+splunk/soc_lab/metadata/local.meta
+.DS_Store

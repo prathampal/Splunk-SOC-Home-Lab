@@ -1,0 +1,16 @@
+title: Large outbound transfer to one address
+severity: high
+technique: T1048 Exfiltration Over Alternative Protocol
+entity: src_ip
+playbook: command-and-control
+schedule: 5 * * * *
+window: -65m
+about: More than 500 MB sent from one internal machine to one outside address within an hour.
+false_positives: Off-site backups, video calls and large file shares.
+---
+index=network sourcetype=soclab:firewall action=allowed NOT dest_ip=10.*
+| bin span=1h _time as window
+| stats sum(bytes_out) as bytes count as connections min(_time) as first_seen max(_time) as last_seen by window src_ip dest_ip dest_port
+| eval megabytes=round(bytes/1048576)
+| where megabytes > 500
+| fields - window bytes

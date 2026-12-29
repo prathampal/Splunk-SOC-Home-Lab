@@ -1,0 +1,31 @@
+{
+  "assets": [
+    ["web01", "10.10.20.11", "Public web server, Linux", "Ops"],
+    ["app02", "10.10.20.12", "Internal app server, Linux", "Ops"],
+    ["DC01", "10.10.20.5", "Domain controller, handles staff logins", "IT"],
+    ["FS01", "10.10.20.8", "File server", "IT"],
+    ["BKP01", "10.10.20.30", "Backup server, runs as svc_backup", "IT"],
+    ["VULN01", "10.10.20.50", "Approved vulnerability scanner", "Security"],
+    ["IT-WS01", "10.10.10.12", "Workstation, r.banerjee, IT administrator", "IT"],
+    ["FIN-WS07", "10.10.10.27", "Workstation, m.osei, finance", "Finance"],
+    ["FIN-WS08", "10.10.10.28", "Workstation, j.kim, finance", "Finance"],
+    ["HR-WS03", "10.10.10.33", "Workstation, l.varga, HR", "HR"],
+    ["OPS-WS04", "10.10.10.41", "Workstation, t.nowak, operations", "Ops"],
+    ["OPS-WS05", "10.10.10.42", "Workstation, a.silva, operations", "Ops"]
+  ],
+  "changes": [
+    ["CHG-2280", "Every Monday, 01:00 to 01:30", "VULN01 scans the server network"],
+    ["CHG-2288", "Sunday 13 December, 18:00", "Service account passwords rotated, including svc_backup"],
+    ["CHG-2291", "Monday 14 December, 15:00 to 16:00", "r.banerjee adds svc_patch to Administrators on FS01"]
+  ],
+  "services": [
+    ["203.0.113.200", "Off-site backup provider. BKP01 uploads nightly from 03:00"],
+    ["EndpointMgr", "Endpoint management agent. Runs encoded PowerShell as SYSTEM on staff workstations"]
+  ],
+  "notes": [
+    "Staff work 08:00 to 18:00 UTC.",
+    "web01 accepts SSH from the internet for the deploy account. It should use keys only.",
+    "Staff may not run network scanning tools.",
+    "Only IT administrators may clear event logs, and only under a change."
+  ]
+}

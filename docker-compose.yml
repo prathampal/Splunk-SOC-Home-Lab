@@ -1,0 +1,50 @@
+name: soc-home-lab
+
+services:
+  splunk:
+    image: ${SPLUNK_IMAGE:-splunk/splunk:latest}
+    platform: linux/amd64
+    hostname: splunk
+    environment:
+      SPLUNK_PASSWORD: ${SPLUNK_PASSWORD:?Copy .env.example to .env and fill it in first}
+      SPLUNK_START_ARGS: ${SPLUNK_START_ARGS:?Read the Splunk licence, then set this in .env}
+      SPLUNK_GENERAL_TERMS: ${SPLUNK_GENERAL_TERMS:-}
+    ports:
+      - "127.0.0.1:8000:8000"                 # Splunk Web, this computer only
+      - "${FORWARDER_BIND:-127.0.0.1}:9997:9997" # logs from your Windows VM
+    volumes:
+      - splunk-var:/opt/splunk/var
+      - ./splunk/soc_lab:/opt/splunk/etc/apps/soc_lab
+      - ./data:/opt/lab/data:ro
+      - target-logs:/opt/lab/target:ro
+    networks: [outside]
+
+  target:
+    build: ./lab/target
+    hostname: target
+    volumes:
+      - target-logs:/var/log/lab
+    networks:
+      range:
+        ipv4_address: 10.77.0.10
+
+  attacker:
+    build: ./lab/attacker
+    hostname: attacker
+    profiles: [attack]
+    networks:
+      range:
+        ipv4_address: 10.77.0.20
+
+networks:
+  outside:
+  # No route to the internet or your home network: attack traffic stays in here.
+  range:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.77.0.0/24
+
+volumes:
+  splunk-var:
+  target-logs:

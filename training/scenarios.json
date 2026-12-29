@@ -1,0 +1,130 @@
+{
+  "port-scan-10-10-20-50": {
+    "verdict": "benign",
+    "hints": ["Look up 10.10.20.50 in the asset list.", "Check the change calendar for Monday at 01:00."],
+    "query": "index=network src_ip=10.10.20.50 | stats count dc(dest_port) as ports by dest_ip action",
+    "actions": ["Close it and tune the rule for VULN01 during its scan window", "Isolate 10.10.20.50 from the network", "Block port scanning at the internet firewall", "Turn the port scan rule off"],
+    "why": "The source is VULN01, the approved scanner, and it ran inside its Monday window (CHG-2280). Tune for that address and time only. Turning the rule off would also hide the scan from HR-WS03 later in the day.",
+    "note": "Port scan from 10.10.20.50 (VULN01) to FS01, 64 ports, 01:00 to 01:02. Approved scanner inside its window, CHG-2280. Benign. Suggest tuning for this address during the scan window."
+  },
+  "windows-failed-logons-svc-backup": {
+    "verdict": "benign",
+    "hints": ["The sub-status says why each logon failed. The credential attacks playbook lists the codes.", "The failures are exactly five seconds apart. What changed on Sunday evening?"],
+    "query": "index=windows EventCode=4625 TargetUserName=svc_backup | sort _time | table _time IpAddress LogonType SubStatus",
+    "actions": ["Ask IT to update the stored password on BKP01, then close", "Disable svc_backup and isolate BKP01", "Block 10.10.20.30 at the firewall", "Raise the threshold so it stops alerting"],
+    "why": "The failures come from the server that owns this account, at a fixed five-second pace, with a wrong-password code. The password was rotated on Sunday (CHG-2288), so BKP01 is still using the old one. It is not an attack, but it does need fixing.",
+    "note": "30 failed logons for svc_backup from BKP01 to FS01, 01:32 to 01:34, every 5 seconds, sub-status 0xC000006A. Follows password rotation CHG-2288. Benign. Ticket to IT to update the stored password."
+  },
+  "ssh-brute-force-203-0-113-45": {
+    "verdict": "escalate",
+    "hints": ["Failures are only half the story. Search for a success from the same address.", "After 02:14, what did the deploy account run?"],
+    "query": "index=linux src_ip=203.0.113.45 | stats count min(_time) as first max(_time) as last by action user",
+    "actions": ["Escalate, disable the deploy account and block the address", "Block the address and close, since the guesses failed", "Email the owner of web01 and wait for a reply", "Close it, because public servers see this every day"],
+    "why": "160 failures, then a successful login as deploy at 02:14 from the same address. The volume alone is routine for a public server. The success makes it a break-in.",
+    "note": "160 failed SSH logins to web01 from 203.0.113.45, 02:10 to 02:14, then success as deploy at 02:14:31. Account compromised. Escalated. Recommend disabling deploy, blocking the address and isolating web01."
+  },
+  "ssh-success-after-failures-203-0-113-45": {
+    "verdict": "escalate",
+    "hints": ["Search web01 for sudo and useradd between 02:14 and 02:20.", "A second account logs in from the same address. Where did that account come from?"],
+    "query": "index=linux host=web01 (sudo OR useradd OR Accepted) | sort _time | table _time user src_ip _raw",
+    "actions": ["Escalate, isolate web01 and disable both deploy and sysupdate", "Reset the deploy password and close", "Block the address and close", "Remove the sysupdate account yourself, then close"],
+    "why": "After getting in as deploy, the attacker used sudo to create sysupdate with admin rights, then logged in with it. Resetting only the deploy password leaves that second way in. Deleting the account yourself would destroy evidence.",
+    "note": "203.0.113.45 logged in to web01 as deploy at 02:14, created admin user sysupdate at 02:16 and logged in as it at 02:18. Persistence confirmed. Escalated with isolation of web01 recommended. Same incident as the SSH brute force alert."
+  },
+  "large-outbound-transfer-10-10-20-30": {
+    "verdict": "benign",
+    "hints": ["Which machine is 10.10.20.30?", "Check the destination against the approved services list."],
+    "query": "index=network src_ip=10.10.20.30 dest_ip=203.0.113.200 | stats sum(bytes_out) as bytes count min(_time) as first max(_time) as last",
+    "actions": ["Close it and tune for this source and destination together", "Isolate BKP01 to stop the transfer", "Exclude all traffic from BKP01 from every rule", "Escalate as data theft"],
+    "why": "BKP01 sends the nightly off-site backup to the approved provider from 03:00. Tune on source and destination together. If BKP01 ever sends this much data somewhere else, you still want the alert.",
+    "note": "BKP01 sent 4.1 GB to 203.0.113.200 from 03:05 to 03:44. Approved backup provider and normal schedule. Benign. Suggest tuning for this source and destination pair."
+  },
+  "ssh-brute-force-198-51-100-77": {
+    "verdict": "contained",
+    "hints": ["Did this address ever succeed?", "Look at the account names. Do any of them exist on web01?"],
+    "query": "index=linux src_ip=198.51.100.77 | stats count by action user",
+    "actions": ["Block the address, note that nothing succeeded, and close", "Escalate and isolate web01", "Reset the password of every account on web01", "Close it without a note"],
+    "why": "It is a real attack, but all 62 attempts used account names that don't exist, and none succeeded. Compare it with the 02:11 alert: same rule, different outcome. The difference is whether a login worked.",
+    "note": "62 failed SSH logins to web01 from 198.51.100.77, 04:05 to 04:09, all for accounts that don't exist. No success. Real but contained. Address block requested."
+  },
+  "web-probing-198-51-100-23": {
+    "verdict": "contained",
+    "hints": ["Check the response codes. Did any attack request get a 200?", "Did the address request anything else?"],
+    "query": "index=web clientip=198.51.100.23 | stats count values(uri) as uris by status",
+    "actions": ["Block the address, note that every request was refused, and close", "Escalate as a web server break-in", "Take web01 offline", "Close it as a false positive"],
+    "why": "The requests are real attack attempts, so it is not a false positive. Every one was refused with 400, 403 or 404, so there is nothing to escalate.",
+    "note": "48 attack requests to web01 from 198.51.100.23, 05:20 to 05:23, including SQL injection and path traversal. All answered 400, 403 or 404. Real but contained. Address block requested."
+  },
+  "encoded-powershell-agent-exe": {
+    "verdict": "benign",
+    "hints": ["Copy the encoded part into the decoder in the handbook.", "What started PowerShell, and is that program on the approved list?"],
+    "query": "index=windows EventCode=1 ParentImage=*agent.exe | table _time host User ParentImage CommandLine",
+    "actions": ["Close it and tune for this exact parent path running as SYSTEM", "Isolate all three workstations", "Exclude every encoded PowerShell command from the rule", "Uninstall EndpointMgr"],
+    "why": "The command decodes to a list of installed patches, saved to a file. It was started by the approved EndpointMgr agent as SYSTEM. Tune narrowly: excluding every encoded command would hide the one on FIN-WS07 an hour later.",
+    "note": "Encoded PowerShell on IT-WS01, FIN-WS08 and OPS-WS04 at 08:30, started by EndpointMgr as SYSTEM. Decodes to a patch inventory. Benign. Suggest tuning by exact parent path and user."
+  },
+  "encoded-powershell-winword-exe": {
+    "verdict": "escalate",
+    "hints": ["Copy the encoded part into the decoder in the handbook.", "What did Word have open a minute earlier?"],
+    "query": "index=windows host=FIN-WS07 EventCode=1 | where _time > 1797241200 AND _time < 1797241500 | sort _time | table _time ParentImage Image CommandLine",
+    "actions": ["Escalate, isolate FIN-WS07 and find who else got the document", "Delete the document and close", "Ask m.osei to restart the computer", "Close it, because encoded PowerShell was already explained this morning"],
+    "why": "Word opened Invoice_88213.docm and started a hidden PowerShell that downloads a file and saves it as updater.exe. That is a phishing document doing its job. The 08:30 alert looked similar, but its parent program was completely different.",
+    "note": "On FIN-WS07 at 09:42, Word (Invoice_88213.docm, user m.osei) started hidden PowerShell that downloaded from invoice-portal.example to updater.exe in Temp. Escalated. Recommend isolation and a search for other recipients."
+  },
+  "scheduled-task-user-path-fin-ws07": {
+    "verdict": "escalate",
+    "hints": ["What does the task run, and where did that file come from?", "Compare the time with the PowerShell alert on the same machine."],
+    "query": "index=windows host=FIN-WS07 (CommandLine=*updater* OR CommandLine=*enc*) | sort _time | table _time ParentImage CommandLine",
+    "actions": ["Escalate with the PowerShell alert as one incident and keep FIN-WS07 isolated", "Delete the task and close", "Close it, because OneDrive uses scheduled tasks", "Wait 15 minutes to see if it runs"],
+    "why": "The task borrows OneDrive's name, but it runs updater.exe from Temp every 15 minutes. PowerShell created it 77 seconds after the phishing download. It is how the attacker stays on the machine after a restart.",
+    "note": "Task 'OneDrive Sync Helper' created on FIN-WS07 at 09:43 by PowerShell, running updater.exe from Temp every 15 minutes. Persistence from the 09:42 phishing incident. Added to that escalation."
+  },
+  "dns-tunnel-10-10-10-27": {
+    "verdict": "escalate",
+    "hints": ["Read a few of the names. Would a person or a normal program look these up?", "10.10.10.27 has appeared before today. Which machine is it?"],
+    "query": "index=network sourcetype=soclab:dns query=*telemetry-sync.example | stats count dc(query) as unique_names by src_ip record_type",
+    "actions": ["Escalate, block the domain everywhere and add it to the FIN-WS07 incident", "Close it, because the name says telemetry", "Block TXT records for the whole company", "Restart the DNS server"],
+    "why": "130 different random-looking names, all TXT lookups to one domain in under nine minutes. Data is being hidden inside DNS lookups. The domain name sounds harmless on purpose, and the source is the phished machine.",
+    "note": "FIN-WS07 made 130 TXT lookups with long random names under telemetry-sync.example, 10:20 to 10:28. Consistent with DNS tunnelling. Linked to the 09:42 phishing incident. Domain block requested."
+  },
+  "large-outbound-transfer-10-10-10-27": {
+    "verdict": "escalate",
+    "hints": ["Is the destination on the approved services list?", "Search for the destination address in the DNS logs."],
+    "query": "index=network (dest_ip=198.51.100.140 OR answer=198.51.100.140) | stats count sum(bytes_out) as bytes by sourcetype src_ip",
+    "actions": ["Escalate as likely data theft and ask what finance data was on the machine", "Close it, because the 03:44 transfer was fine", "Limit the bandwidth of FIN-WS07", "Ask m.osei to stop uploading files"],
+    "why": "FIN-WS07 sent about 680 MB to 198.51.100.140, the same address that served the phishing download. The night backup was larger, but it went to an approved provider. Destination and context matter more than size.",
+    "note": "FIN-WS07 sent about 680 MB to 198.51.100.140, 11:05 to 11:50. Same address as invoice-portal.example from the phishing alert. Likely exfiltration. Escalated. Data owner in finance to be contacted."
+  },
+  "security-log-cleared-fin-ws07": {
+    "verdict": "escalate",
+    "hints": ["Who is allowed to clear logs, and is there a change for it?", "The local log is gone, but Splunk already has its copy."],
+    "query": "index=windows (host=FIN-WS07 OR Computer=FIN-WS07) | sort _time | table _time EventCode User SubjectUserName CommandLine",
+    "actions": ["Escalate as evidence removal and preserve the logs already in Splunk", "Close it, because the log was probably full", "Ask m.osei why they cleared the log and wait", "Turn log clearing alerts off for workstations"],
+    "why": "m.osei works in finance, has no reason to clear logs, and there is no change for it. It happened 20 minutes after the upload finished. This is an attacker covering their tracks with a stolen session. Forwarding logs to Splunk is what defeats it.",
+    "note": "Security log cleared on FIN-WS07 at 12:10 under m.osei. No approved change. Follows phishing, persistence, DNS tunnelling and a 680 MB upload. Escalated as part of the same incident. Splunk copies preserved."
+  },
+  "password-spray-203-0-113-90": {
+    "verdict": "escalate",
+    "hints": ["Each account failed once. Why would an attacker do that?", "Search for a 4624 from the same address."],
+    "query": "index=windows IpAddress=203.0.113.90 | stats count values(TargetUserName) as accounts by EventCode",
+    "actions": ["Escalate, reset t.nowak's password and end their sessions, and block the address", "Reset the passwords of the 22 accounts that failed", "Block the address and close, since no account was locked", "Raise the lockout threshold"],
+    "why": "One guess per account avoids lockouts. The account that matters is not among the 22 failures: t.nowak logged in from the same address at 13:17. An alert that lists only failures will not show you that.",
+    "note": "203.0.113.90 failed against 22 accounts on DC01, once each, 13:02 to 13:16, then logged in as t.nowak at 13:17. Password spray with one compromise. Escalated. Reset t.nowak, end sessions, block the address."
+  },
+  "port-scan-10-10-10-33": {
+    "verdict": "escalate",
+    "hints": ["Is this machine allowed to scan? Compare it with the 01:02 alert.", "Look at what started on HR-WS03 just before 14:32."],
+    "query": "index=windows host=HR-WS03 EventCode=1 | sort -_time | head 5 | table _time User ParentImage Image CommandLine",
+    "actions": ["Escalate, isolate HR-WS03 and contact l.varga by phone", "Close it, because the scanner was approved this morning", "Tune the rule to ignore staff workstations", "Block ports 6000 to 8000"],
+    "why": "An HR workstation ran netscan-portable.exe from Downloads and probed the domain controller and file server. Staff may not run scanning tools. It could be a compromised machine or a curious person. Either way, someone else needs to investigate.",
+    "note": "HR-WS03 (l.varga) ran netscan-portable.exe from Downloads at 14:31, then touched 78 ports on DC01 and FS01. Not an approved scanner. Escalated. Recommend isolation and calling the user."
+  },
+  "admin-group-change-fs01": {
+    "verdict": "benign",
+    "hints": ["Who made the change, and what is their job?", "Check the change calendar for Monday afternoon."],
+    "query": "index=windows EventCode=4732 | table _time host SubjectUserName MemberName TargetUserName",
+    "actions": ["Record CHG-2291 in the alert and close", "Remove svc_patch from Administrators", "Disable r.banerjee's account", "Close it without a note"],
+    "why": "r.banerjee is an IT administrator, and CHG-2291 covers this exact account, server and time. Write the change number down, so the next person who finds this alert can check it in seconds.",
+    "note": "svc_patch added to Administrators on FS01 at 15:10 by r.banerjee. Matches CHG-2291 (account, server and time). Benign."
+  }
+}

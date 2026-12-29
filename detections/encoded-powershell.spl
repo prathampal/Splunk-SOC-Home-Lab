@@ -1,0 +1,12 @@
+title: PowerShell started with an encoded command
+severity: high
+technique: T1059.001 PowerShell
+entity: ParentImage
+playbook: suspicious-powershell
+schedule: */5 * * * *
+window: -10m
+about: PowerShell launched with -enc or -EncodedCommand, grouped by the program that launched it.
+false_positives: Endpoint management and deployment tools often encode their scripts.
+---
+index=windows EventCode=1 Image=*powershell.exe (CommandLine="* -enc *" OR CommandLine="* -EncodedCommand *")
+| stats count as launches values(host) as hosts values(CommandLine) as CommandLine min(_time) as first_seen max(_time) as last_seen by ParentImage User

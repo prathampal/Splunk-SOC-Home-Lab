@@ -1,0 +1,15 @@
+title: Repeated failed logons for one Windows account
+severity: medium
+technique: T1110.001 Password Guessing
+entity: TargetUserName
+playbook: credential-attacks
+schedule: */5 * * * *
+window: -10m
+about: Fifteen or more failed logons (Event ID 4625) for one account from one address inside five minutes.
+false_positives: Services and scheduled tasks that still hold an old password after a rotation.
+---
+index=windows EventCode=4625
+| bin span=5m _time as window
+| stats count as failures values(SubStatus) as sub_status min(_time) as first_seen max(_time) as last_seen by window TargetUserName IpAddress host
+| where failures >= 15
+| stats sum(failures) as failures values(sub_status) as sub_status min(first_seen) as first_seen max(last_seen) as last_seen by TargetUserName IpAddress host

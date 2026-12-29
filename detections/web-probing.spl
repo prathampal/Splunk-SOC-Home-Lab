@@ -1,0 +1,14 @@
+title: Web attack patterns from one source
+severity: medium
+technique: T1190 Exploit Public-Facing Application
+entity: clientip
+playbook: web-attack
+schedule: */5 * * * *
+window: -15m
+about: Ten or more requests that look like injection, path traversal or hunting for admin pages.
+false_positives: Approved web scanners, and marketing links with odd characters.
+---
+index=web sourcetype=access_combined
+| where match(uri, "(?i)(union.*select|%27|etc/passwd|wp-login|phpmyadmin|\.env|admin/config)")
+| stats count as requests dc(uri) as distinct_urls values(status) as status min(_time) as first_seen max(_time) as last_seen by clientip host
+| where requests >= 10

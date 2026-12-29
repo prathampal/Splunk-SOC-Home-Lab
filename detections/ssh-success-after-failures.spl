@@ -1,0 +1,14 @@
+title: SSH login after repeated failures
+severity: critical
+technique: T1078 Valid Accounts
+entity: src_ip
+playbook: credential-attacks
+schedule: */5 * * * *
+window: -60m
+about: An address that failed ten or more times then logged in.
+false_positives: A user who forgot their password. Ten failures is high enough to skip most of these.
+---
+index=linux sourcetype=linux_secure (action=failure OR action=success)
+| eval fail_time=if(action="failure", _time, null()), ok_time=if(action="success", _time, null())
+| stats count(fail_time) as failures count(ok_time) as logins min(fail_time) as first_seen max(ok_time) as last_seen by src_ip host
+| where failures >= 10 AND logins >= 1 AND last_seen > first_seen

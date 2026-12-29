@@ -1,0 +1,18 @@
+title: Many long DNS lookups to one domain
+severity: high
+technique: T1071.004 DNS
+entity: src_ip
+playbook: command-and-control
+schedule: */10 * * * *
+window: -20m
+about: Fifty or more lookups with names over 50 characters, from one machine to one domain, inside ten minutes.
+false_positives: Some security products and content networks use long lookup names.
+---
+index=network sourcetype=soclab:dns
+| eval name_length=len(query)
+| where name_length > 50
+| rex field=query "(?<domain>[^.]+\.[^.]+)$"
+| bin span=10m _time as window
+| stats count as lookups avg(name_length) as average_length min(_time) as first_seen max(_time) as last_seen by window src_ip domain
+| where lookups >= 50
+| fields - window

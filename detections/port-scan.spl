@@ -1,0 +1,15 @@
+title: One source touching many ports
+severity: medium
+technique: T1046 Network Service Discovery
+entity: src_ip
+playbook: network-scan
+schedule: */5 * * * *
+window: -10m
+about: One address trying 25 or more different ports inside five minutes.
+false_positives: Approved vulnerability scanners and monitoring tools.
+---
+index=network sourcetype=soclab:firewall
+| bin span=5m _time as window
+| stats dc(dest_port) as ports dc(dest_ip) as targets count as connections min(_time) as first_seen max(_time) as last_seen by window src_ip
+| where ports >= 25
+| fields - window

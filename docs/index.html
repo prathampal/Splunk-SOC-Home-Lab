@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>First Shift: SOC practice</title>
+<meta name="claude:search" content="A practice site for new SOC analysts. You work a queue of 16 security alerts from one day at a made-up company, search the logs with a Splunk-style search language, then decide which alerts to escalate and get scored. Also has ten search drills and a handbook of playbooks. Looks like a black, white and red railway timetable.">
+<meta name="description" content="Work a shift of security alerts in your browser. Search the logs with SPL, decide what matters, and find out what you missed.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#shift">First Shift</a>
+  <nav aria-label="Main">
+    <a href="#shift">Alerts</a><a href="#drills">Search drills</a><a href="#handbook">Handbook</a><a href="#lab">Home lab</a>
+  </nav>
+</header>
+<main id="main" tabindex="-1"><p class="wrap">Loading the shift…</p></main>
+<footer class="wrap foot">
+  <p>Kestrel Logistics and everyone in it are made up. The logs are synthetic. Your progress stays in this browser.</p>
+  <p><a href="https://github.com/prathampal/Splunk-SOC-Home-Lab">Source and home lab on GitHub</a></p>
+</footer>
+<noscript><p class="wrap">This site needs JavaScript to search the logs.</p></noscript>
+<script src="spl.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

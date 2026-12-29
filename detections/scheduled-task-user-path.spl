@@ -1,0 +1,12 @@
+title: Scheduled task running from a user folder
+severity: high
+technique: T1053.005 Scheduled Task
+entity: host
+playbook: persistence
+schedule: */5 * * * *
+window: -10m
+about: schtasks.exe creating a task whose program sits in AppData, Temp or Public.
+false_positives: Some per-user updaters register tasks from AppData.
+---
+index=windows EventCode=1 Image=*schtasks.exe CommandLine="*/create*" (CommandLine=*AppData* OR CommandLine=*Temp* OR CommandLine=*Public*)
+| stats count as tasks values(CommandLine) as CommandLine values(ParentImage) as ParentImage min(_time) as first_seen max(_time) as last_seen by host User

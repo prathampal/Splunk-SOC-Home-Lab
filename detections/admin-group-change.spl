@@ -1,0 +1,12 @@
+title: Account added to local Administrators
+severity: high
+technique: T1098 Account Manipulation
+entity: host
+playbook: persistence
+schedule: */5 * * * *
+window: -10m
+about: Event ID 4732 for the Administrators group.
+false_positives: Planned administration. Check the change calendar.
+---
+index=windows EventCode=4732 TargetUserName=Administrators
+| stats values(MemberName) as added_account min(_time) as first_seen max(_time) as last_seen by host SubjectUserName

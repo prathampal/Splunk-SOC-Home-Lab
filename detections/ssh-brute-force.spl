@@ -1,0 +1,15 @@
+title: SSH brute force from one source
+severity: medium
+technique: T1110.001 Password Guessing
+entity: src_ip
+playbook: credential-attacks
+schedule: */5 * * * *
+window: -10m
+about: Twenty or more failed SSH passwords from one address inside five minutes.
+false_positives: Scripts using an old password, and admins who keep retyping one.
+---
+index=linux sourcetype=linux_secure action=failure
+| bin span=5m _time as window
+| stats count as failures dc(user) as users min(_time) as first_seen max(_time) as last_seen by window src_ip host
+| where failures >= 20
+| stats sum(failures) as failures max(users) as users min(first_seen) as first_seen max(last_seen) as last_seen by src_ip host

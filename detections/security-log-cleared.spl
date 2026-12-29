@@ -1,0 +1,12 @@
+title: Windows security log cleared
+severity: critical
+technique: T1070.001 Clear Windows Event Logs
+entity: host
+playbook: persistence
+schedule: */5 * * * *
+window: -10m
+about: Event ID 1102. Clearing this log is rare and removes evidence.
+false_positives: An administrator resetting a machine under a planned change.
+---
+index=windows EventCode=1102
+| stats count as times_cleared min(_time) as first_seen max(_time) as last_seen by host SubjectUserName
