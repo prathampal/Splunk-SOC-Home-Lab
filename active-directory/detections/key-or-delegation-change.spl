@@ -1,0 +1,12 @@
+title: Sign-in key or delegation changed on an account
+severity: high
+technique: T1556 Modify Authentication Process
+entity: SubjectUserName
+playbook: directory-changes
+schedule: */5 * * * *
+window: -10m
+about: Event ID 5136 for an attribute that lets someone else sign in as the account, or act for its users.
+false_positives: Windows Hello for Business enrolment, which writes keys through the Entra Connect sync account.
+---
+index=ad EventCode=5136 AttributeLDAPDisplayName IN ("msDS-KeyCredentialLink", "msDS-AllowedToActOnBehalfOfOtherIdentity")
+| stats values(AttributeLDAPDisplayName) as attribute values(ObjectDN) as object min(_time) as first_seen max(_time) as last_seen by SubjectUserName host

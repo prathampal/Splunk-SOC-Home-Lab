@@ -1,0 +1,17 @@
+title: One source failing Kerberos logons for many accounts
+severity: high
+technique: T1110.003 Password Spraying
+entity: src_ip
+pivot: IpAddress="*{}"
+playbook: kerberos-attacks
+schedule: */10 * * * *
+window: -30m
+about: Wrong-password failures (Event ID 4771, status 0x18) for ten or more accounts from one address inside 30 minutes.
+false_positives: Gateways and shared servers that sign many people in from one address.
+---
+index=ad EventCode=4771 Status=0x18
+| rex field=IpAddress "(?<src_ip>\d+\.\d+\.\d+\.\d+)$"
+| bin span=30m _time as window
+| stats count as failures dc(TargetUserName) as accounts min(_time) as first_seen max(_time) as last_seen by window src_ip host
+| where accounts >= 10
+| fields - window

@@ -6,6 +6,8 @@ A SOC home lab built on Splunk Enterprise, plus a practice site where anyone can
 
 ![The practice site: a queue of alerts on the left and an investigation on the right](docs/screenshot.png)
 
+**New: [Active Directory lab](active-directory/README.md)**, a weak Windows domain with 10 detections of its own and [a second practice site](https://prathampal.github.io/Splunk-SOC-Home-Lab/ad/).
+
 ## What's in the lab
 
 ```

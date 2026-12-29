@@ -15,7 +15,9 @@ services:
     volumes:
       - splunk-var:/opt/splunk/var
       - ./splunk/soc_lab:/opt/splunk/etc/apps/soc_lab
+      - ./active-directory/splunk/ad_lab:/opt/splunk/etc/apps/ad_lab
       - ./data:/opt/lab/data:ro
+      - ./active-directory/data:/opt/lab/ad:ro
       - target-logs:/opt/lab/target:ro
     networks: [outside]
 

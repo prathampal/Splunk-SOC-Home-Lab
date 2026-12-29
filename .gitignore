@@ -4,3 +4,5 @@ data/live/
 splunk/soc_lab/local/
 splunk/soc_lab/metadata/local.meta
 .DS_Store
+active-directory/splunk/ad_lab/local/
+active-directory/splunk/ad_lab/metadata/local.meta

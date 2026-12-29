@@ -1,0 +1,12 @@
+title: Computer account created
+severity: medium
+technique: T1136.002 Domain Account
+entity: SubjectUserName
+playbook: directory-changes
+schedule: */10 * * * *
+window: -20m
+about: Event ID 4741. By default any user can add ten computers to a domain, and attackers use that to get a machine identity they control.
+false_positives: Helpdesk staff joining new computers.
+---
+index=ad EventCode=4741 NOT SubjectUserName=*$
+| stats values(TargetUserName) as new_computer min(_time) as first_seen max(_time) as last_seen by SubjectUserName host

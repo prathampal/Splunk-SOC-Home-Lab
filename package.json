@@ -4,9 +4,9 @@
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {
-    "data": "node scripts/generate-data.mjs",
+    "data": "node scripts/generate-data.mjs && node scripts/generate-ad.mjs",
     "data:now": "node scripts/generate-data.mjs --now",
-    "build": "node scripts/build.mjs",
+    "build": "node scripts/build.mjs && node scripts/build-ad.mjs",
     "test": "node --test tests/*.test.mjs"
   }
 }

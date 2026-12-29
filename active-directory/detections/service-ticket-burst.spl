@@ -1,0 +1,18 @@
+title: One account requesting many service tickets
+severity: high
+technique: T1558.003 Kerberoasting
+entity: account
+pivot: TargetUserName="{}*"
+playbook: kerberos-attacks
+schedule: */10 * * * *
+window: -20m
+about: One account asked for tickets to four or more different service accounts inside ten minutes (Event ID 4769).
+false_positives: Inventory tools and monitoring that contact every service.
+---
+index=ad EventCode=4769 Status=0x0 ServiceName!=krbtgt ServiceName!=*$
+| rex field=IpAddress "(?<src_ip>\d+\.\d+\.\d+\.\d+)$"
+| rex field=TargetUserName "^(?<account>[^@]+)"
+| bin span=10m _time as window
+| stats dc(ServiceName) as services values(ServiceName) as service_names values(TicketEncryptionType) as encryption min(_time) as first_seen max(_time) as last_seen by window account src_ip host
+| where services >= 4
+| fields - window

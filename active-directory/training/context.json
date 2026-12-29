@@ -1,0 +1,38 @@
+{
+  "assets": [
+    ["DC01", "10.10.20.5", "Domain controller", "IT"],
+    ["DC02", "10.10.20.6", "Second domain controller", "IT"],
+    ["FS01", "10.10.20.8", "File server", "IT"],
+    ["SYNC01", "10.10.20.9", "Entra Connect server. Syncs accounts to the cloud", "IT"],
+    ["SQL01", "10.10.20.14", "Database server. Runs as svc_sql", "IT"],
+    ["RDGW01", "10.10.20.15", "Remote desktop gateway, open to the internet", "IT"],
+    ["MGMT01", "10.10.20.21", "EndpointMgr server. Runs as svc_deploy", "IT"],
+    ["PRN01", "10.10.20.40", "Print server. Scans run as svc_mfp", "IT"],
+    ["VULN01", "10.10.20.50", "Approved scanner. Runs as svc_inventory", "Security"],
+    ["IT-WS01", "10.10.10.12", "Workstation, r.banerjee, IT administrator", "IT"],
+    ["HD-WS02", "10.10.10.52", "Workstation, h.mori, helpdesk", "IT"],
+    ["FIN-WS07", "10.10.10.27", "Workstation, m.osei, finance", "Finance"],
+    ["FIN-WS08", "10.10.10.28", "Workstation, j.kim, finance", "Finance"],
+    ["HR-WS03", "10.10.10.33", "Workstation, l.varga, HR", "HR"],
+    ["OPS-WS04", "10.10.10.41", "Workstation, t.nowak, operations", "Ops"],
+    ["OPS-WS05", "10.10.10.42", "Workstation, a.silva, operations", "Ops"]
+  ],
+  "changes": [
+    ["CHG-2305", "Every Tuesday, 03:00 to 03:30", "VULN01 checks that every Kerberos service answers"],
+    ["CHG-2309", "Tuesday 15 December, 11:30 to 12:30", "h.mori joins three new operations laptops, OPS-LT21 to OPS-LT23"],
+    ["CHG-2311", "Tuesday 15 December, 14:00 to 14:30", "r.banerjee adds n.patel to Server Admins"],
+    ["CHG-2312", "Tuesday 15 December, 13:00 to 13:30", "r.banerjee updates the Workstation Baseline policy"],
+    ["CHG-2314", "Tuesday 15 December, 15:00 to 16:00", "EndpointMgr agent update on FS01, by svc_deploy"]
+  ],
+  "services": [
+    ["MSOL_7f3c21ab92d4", "Entra Connect sync account. Replicates passwords to the cloud from SYNC01 every two minutes, and writes Windows Hello keys"],
+    ["svc_mfp", "Scan-to-folder on old printers. They can't do pre-authentication, so it is off for this account only. Used from PRN01"],
+    ["EndpointMgr", "Endpoint management agent, in C:\\Program Files\\EndpointMgr"]
+  ],
+  "notes": [
+    "Staff work 08:00 to 18:00 UTC.",
+    "Only r.banerjee edits Group Policy, and only under a change.",
+    "Service accounts run services. They never sign in from workstations or edit the directory.",
+    "The built-in Administrator account is for emergencies. Using it needs a call to the incident lead first."
+  ]
+}

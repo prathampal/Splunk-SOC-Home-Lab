@@ -1,0 +1,12 @@
+title: Group Policy changed
+severity: high
+technique: T1484.001 Group Policy Modification
+entity: SubjectUserName
+playbook: group-policy
+schedule: */5 * * * *
+window: -10m
+about: Event ID 5136 for the version number of a policy, which goes up on every edit. A policy can run programs on every machine it applies to.
+false_positives: Planned policy work. Check the change calendar.
+---
+index=ad EventCode=5136 ObjectClass=groupPolicyContainer AttributeLDAPDisplayName=versionNumber
+| stats values(ObjectDN) as policy values(SubjectLogonId) as logon_id min(_time) as first_seen max(_time) as last_seen by SubjectUserName host

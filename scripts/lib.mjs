@@ -4,9 +4,9 @@ import '../docs/spl.js';
 export const root = new URL('..', import.meta.url);
 export const read = p => readFileSync(new URL(p, root), 'utf8');
 
-export function detections() {
-  return readdirSync(new URL('detections/', root)).filter(f => f.endsWith('.spl')).sort().map(f => {
-    const [head, spl] = read('detections/' + f).split('\n---\n'), d = { id: f.replace('.spl', '') };
+export function detections(dir = 'detections/') {
+  return readdirSync(new URL(dir, root)).filter(f => f.endsWith('.spl')).sort().map(f => {
+    const [head, spl] = read(dir + f).split('\n---\n'), d = { id: f.replace('.spl', '') };
     for (const line of head.split('\n')) { const i = line.indexOf(': '); d[line.slice(0, i)] = line.slice(i + 2); }
     return { ...d, spl: spl.trim() };
   });
@@ -34,6 +34,7 @@ export function events(dir = 'data/sample/') {
     for (const _raw of lines(f)) { const { time, ...o } = JSON.parse(_raw); out.push({ _time: Date.parse(time) / 1000, index, sourcetype, host: host || o.Computer, ...o, _raw }); }
   return out.sort((a, b) => a._time - b._time);
 }
+export const adEvents = () => read('active-directory/data/sample/adsec.json').trim().split('\n').map(_raw => { const { time, ...o } = JSON.parse(_raw); return { _time: Date.parse(time) / 1000, index: 'ad', sourcetype: 'adlab:security', host: o.Computer, ...o, _raw }; });
 export function fire(dets = detections(), evs = events()) {
   return dets.flatMap(d => SPL.run(evs, d.spl).rows.map(row => ({ id: `${d.id}--${String(row[d.entity]).split(/[\\/]/).pop()}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'), detection: d.id, row }))).sort((a, b) => a.row.last_seen - b.row.last_seen);
 }

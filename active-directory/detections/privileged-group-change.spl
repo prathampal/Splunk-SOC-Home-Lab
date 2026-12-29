@@ -1,0 +1,12 @@
+title: Account added to a privileged group
+severity: high
+technique: T1098.007 Additional Local or Domain Groups
+entity: SubjectUserName
+playbook: directory-changes
+schedule: */5 * * * *
+window: -10m
+about: Event ID 4728, 4732 or 4756 for a group that leads to control of the domain.
+false_positives: Planned access changes. Check the change calendar.
+---
+index=ad EventCode IN (4728, 4732, 4756) TargetUserName IN ("Domain Admins", "Enterprise Admins", "Administrators", "Backup Operators", "Account Operators", "Server Admins")
+| stats values(TargetUserName) as group values(MemberName) as added_account values(SubjectLogonId) as logon_id min(_time) as first_seen max(_time) as last_seen by SubjectUserName host

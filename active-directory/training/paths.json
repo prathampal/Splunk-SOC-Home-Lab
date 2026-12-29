@@ -1,0 +1,23 @@
+{
+  "nodes": {
+    "staff": ["Any staff account", 100, 200, -25, 36], "sql": ["svc_sql", 310, 60, 0, -24], "newpc": ["A computer they add", 310, 200, 0, 36], "archive": ["svc_archive", 310, 350, 0, 36],
+    "fs01": ["FS01 file server", 520, 200, 0, 36], "helpdesk": ["Helpdesk group", 520, 350, 0, 36], "banerjee": ["r.banerjee", 730, 200, 62, 5],
+    "admins": ["Server Admins group", 730, 60, 0, -24], "gpo": ["Default Domain Policy", 730, 350, 0, 36], "domain": ["The whole domain", 950, 200, 25, 42]
+  },
+  "start": "staff", "goal": "domain",
+  "edges": [
+    ["staff", "sql", "service-password"], ["staff", "archive", "no-preauth"], ["staff", "newpc", "machine-quota"], ["newpc", "fs01", "fs01-write"],
+    ["sql", "admins", "sql-group-control"], ["archive", "helpdesk", null, "is a member"], ["helpdesk", "banerjee", "helpdesk-reset"], ["helpdesk", "gpo", "helpdesk-gpo"],
+    ["fs01", "banerjee", null, "signs in there"], ["banerjee", "admins", null, "is a member"], ["admins", "domain", "domain-permissions"], ["gpo", "domain", null, "applies everywhere"]
+  ],
+  "weaknesses": [
+    {"id": "service-password", "title": "svc_sql has a weak password", "abuse": "Any user can ask for a ticket to a service account and guess its password offline.", "fix": "Set a long random password, or use a group managed service account.", "detection": "service-ticket-burst"},
+    {"id": "no-preauth", "title": "svc_archive doesn't need pre-authentication", "abuse": "Anyone on the network can get a reply to guess its password from.", "fix": "Turn pre-authentication back on.", "detection": "no-preauth-ticket"},
+    {"id": "machine-quota", "title": "Any user can add ten computers", "abuse": "A computer account they made gives an attacker a machine identity to use.", "fix": "Set the machine account quota to 0.", "detection": "computer-account-created"},
+    {"id": "fs01-write", "title": "Every user can edit FS01's account", "abuse": "They can let their own computer act for any user on FS01.", "fix": "Remove the write permission for Domain Users.", "detection": "key-or-delegation-change"},
+    {"id": "sql-group-control", "title": "svc_sql controls the Server Admins group", "abuse": "Whoever has svc_sql can add themselves to the group.", "fix": "Remove the permission. A database account doesn't need it.", "detection": "privileged-group-change"},
+    {"id": "helpdesk-reset", "title": "Helpdesk can reset r.banerjee's password", "abuse": "One helpdesk account becomes an administrator account.", "fix": "Leave administrators out of helpdesk password rights.", "detection": null},
+    {"id": "helpdesk-gpo", "title": "Helpdesk can edit the Default Domain Policy", "abuse": "One edit can run a program on every machine.", "fix": "Remove the edit right.", "detection": "group-policy-change"},
+    {"id": "domain-permissions", "title": "Server Admins can change the domain's permissions", "abuse": "They can grant themselves replication and copy every password.", "fix": "Remove the right to change permissions on the domain.", "detection": "protected-object-permissions"}
+  ]
+}

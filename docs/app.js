@@ -1,5 +1,6 @@
 {
 const { detections, alerts, context, drills, playbooks, events } = LAB;
+const SITE = LAB.site || {}; // text and pages that differ between the sites built on this file
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 for (const e of events) e._raw ??= JSON.stringify(e);
@@ -12,11 +13,11 @@ const VERDICT = {
   contained: ['Real, but contained', 'An attack that achieved nothing. Block, note and close'],
   benign: ['Benign', 'Expected activity. Fix or tune, then close'],
 };
-const LABEL = { TargetUserName: 'Account', IpAddress: 'Source address', src_ip: 'Source address', clientip: 'Source address', dest_ip: 'Destination address', dest_port: 'Destination port', host: 'Machine', hosts: 'Machines', User: 'User', SubjectUserName: 'Done by', ParentImage: 'Started by', CommandLine: 'Command', sub_status: 'Sub-status', megabytes: 'Megabytes sent', dc_uri: 'Pages', distinct_urls: 'Different URLs', average_length: 'Average name length', times_cleared: 'Times cleared', added_account: 'Account added' };
+const LABEL = { TargetUserName: 'Account', IpAddress: 'Source address', src_ip: 'Source address', clientip: 'Source address', dest_ip: 'Destination address', dest_port: 'Destination port', host: 'Machine', hosts: 'Machines', User: 'User', SubjectUserName: 'Done by', ParentImage: 'Started by', CommandLine: 'Command', sub_status: 'Sub-status', megabytes: 'Megabytes sent', dc_uri: 'Pages', distinct_urls: 'Different URLs', average_length: 'Average name length', times_cleared: 'Times cleared', added_account: 'Account added', logon_id: 'Logon ID', new_computer: 'New computer', installed_by: 'Installed by', service_names: 'Service accounts' };
 const label = k => LABEL[k] || k[0].toUpperCase() + k.slice(1).replace(/_/g, ' ');
 
 /* ---------- saved progress ---------- */
-const KEY = 'first-shift-v1';
+const KEY = SITE.key || 'first-shift-v1';
 let saved = { cases: {}, drills: {} };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.cases && s.drills) saved = s; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
@@ -24,7 +25,7 @@ const of = id => (saved.cases[id] ??= { hints: 0 });
 
 /* The same four options always appear in the same mixed order. */
 const mix = (list, seed) => list.map((x, i) => { let h = 2166136261; for (const c of seed + x + i) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; return [Math.imul(h, 2246822507) >>> 0, x]; }).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-const techniques = a => { const right = det(a.detection).technique, others = [...new Set(detections.map(d => d.technique))].filter(t => t !== right); return mix([right, ...mix(others, a.id).slice(0, 3)], a.id + 't'); };
+const techniques = a => { const right = det(a.detection).technique, others = [...new Set(detections.map(d => d.technique))].filter(t => t !== right && !t.startsWith(right.split(' ')[0] + '.') && !right.startsWith(t.split(' ')[0] + '.')); return mix([right, ...mix(others, a.id).slice(0, 3)], a.id + 't'); };
 function marks(a, c) {
   const v = c.verdict === a.verdict ? 50 : 0, t = c.technique === det(a.detection).technique ? 20 : 0, x = c.action === a.actions[0] ? 30 : 0;
   return { v, t, x, total: Math.max(0, v + t + x - c.hints * 5) };
@@ -96,13 +97,13 @@ function wireDecoder(box) {
     } catch { st.textContent = 'That is not valid Base64. Copy only the encoded part, with nothing before or after it.'; }
   });
 }
-const FIELDS = [
+const FIELDS = SITE.fields || [
   ['linux', 'SSH logins, sudo and new users', 'host, user, src_ip, action'],
   ['windows', 'Logons (4624, 4625), groups (4732), cleared logs (1102), new processes (1)', 'host, EventCode, TargetUserName, IpAddress, Image, ParentImage, CommandLine'],
   ['network', 'Firewall (soclab:firewall) and DNS (soclab:dns)', 'src_ip, dest_ip, dest_port, action, bytes_out, query, answer'],
   ['web', 'Requests to the public website', 'clientip, method, uri, status, bytes'],
 ];
-const SPLHELP = [
+const SPLHELP = SITE.splHelp || [
   ['index=linux action=failure', 'Terms side by side must all match'], ['CommandLine=*powershell*', '* matches anything'], ['status>=400 NOT clientip=192.0.2.*', 'Compare numbers, or leave things out'],
   ['| stats count by src_ip', 'Count for each source'], ['| stats dc(user) as users by src_ip', 'Count different users'], ['| where count > 20', 'Keep rows that pass a test'],
   ['| eval mb=round(bytes/1048576)', 'Work out a new field'], ['| bin span=5m _time as window', 'Group time into blocks'], ['| sort -count | head 5', 'Largest first, top five'], ['| table _time host user', 'Choose the columns'],
@@ -113,8 +114,8 @@ const splBlock = () => `${table(['Index', 'What it holds', 'Useful fields'], FIE
 function shiftPage(id) {
   const open = alerts.find(a => a.id === id), cur = open || alerts[0], done = closed();
   $('#main').innerHTML = `${done.length === alerts.length ? endOfShift() : ''}
-  <div class="wrap"><div class="intro${open ? ' reading' : ''}"${done.length === alerts.length ? ' hidden' : ''}><div><h1>16 alerts came in on Monday. Which ones matter?</h1>
-    <p>You are the analyst on duty at Kestrel Logistics. Search the logs, decide what each alert means, and see what you missed.</p></div>
+  <div class="wrap"><div class="intro${open ? ' reading' : ''}"${done.length === alerts.length ? ' hidden' : ''}><div><h1>${SITE.headline || '16 alerts came in on Monday. Which ones matter?'}</h1>
+    <p>${SITE.intro || 'You are the analyst on duty at Kestrel Logistics. Search the logs, decide what each alert means, and see what you missed.'}</p></div>
     <div class="tally"><b>${done.length}/${alerts.length}</b><span>closed${done.length ? `, average score ${average()}` : ''}</span></div></div>
   <div class="desk${open ? ' open' : ''}"><ol class="queue">${alerts.map(a => {
     const d = det(a.detection), c = saved.cases[a.id];
@@ -122,7 +123,7 @@ function shiftPage(id) {
   }).join('')}</ol><article class="case" id="case"></article></div></div>`;
   casePanel(cur);
   $('#copy')?.addEventListener('click', e => copy(e.target, report()));
-  $('#reset')?.addEventListener('click', e => { if (e.target.dataset.sure) { saved.cases = {}; save(); location.hash = 'shift'; route(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Select again to erase all 16 answers'; } });
+  $('#reset')?.addEventListener('click', e => { if (e.target.dataset.sure) { saved.cases = {}; save(); location.hash = 'shift'; route(); } else { e.target.dataset.sure = 1; e.target.textContent = `Select again to erase all ${alerts.length} answers`; } });
 }
 function casePanel(a) {
   const d = det(a.detection), c = saved.cases[a.id] || { hints: 0 }, box = $('#case'), first = a.row[d.entity];
@@ -130,14 +131,14 @@ function casePanel(a) {
   const opts = (name, list) => list.map((o, i) => { const [v, t, s] = Array.isArray(o) ? o : [o, o]; return `<label class="opt"><input type="radio" name="${name}" id="${name}-${i}" value="${esc(v)}"${c[name] === v ? ' checked' : ''}><span>${esc(t)}${s ? `<small style="display:block">${esc(s)}</small>` : ''}</span></label>`; }).join('');
   box.innerHTML = `<a class="back" href="#shift">All alerts</a><h2>${esc(d.title)}</h2><p class="sub">${esc(d.about)}</p>
   <dl class="facts"><dt>Seen</dt><dd>${clock(a.first)}${a.last !== a.first ? ' to ' + clock(a.last) : ''} UTC</dd>${Object.entries(a.row).map(([k, v]) => `<dt>${esc(label(k))}</dt><dd${k === 'CommandLine' ? ' class="long"' : ''}>${esc(show(v))}</dd>`).join('')}</dl>
-  <section><h3>Investigate</h3>${searchBox('q', c.query ?? `index=${/index=(\w+)/.exec(d.spl)[1]} ${field}="${value}"`, [['Show the rule that fired', d.spl]])}</section>
+  <section><h3>Investigate</h3>${searchBox('q', c.query ?? `index=${/index=(\w+)/.exec(d.spl)[1]} ${d.pivot ? d.pivot.replace('{}', value) : `${field}="${value}"`}`, [['Show the rule that fired', d.spl]])}</section>
   <section style="margin-top:20px"><div id="hints"></div>
   <details><summary>Assets, changes and house rules</summary><div>${companyBlock()}</div></details>
   <details><summary>Playbook: ${esc(bookTitle(d.playbook))}</summary><div>${md(playbooks[d.playbook])}</div></details>
   <details><summary>Search help</summary><div>${splBlock()}</div></details>
-  <details><summary>Base64 decoder</summary><div>${decoder('dec')}</div></details></section>
+  ${SITE.codes ? `<details><summary>Event and error codes</summary><div>${SITE.codes}</div></details>` : `<details><summary>Base64 decoder</summary><div>${decoder('dec')}</div></details>`}</section>
   <section id="decide"></section>`;
-  wireSearch($('[data-search]', box), v => { of(a.id).query = v; save(); }); wireDecoder($('[data-decoder]', box));
+  wireSearch($('[data-search]', box), v => { of(a.id).query = v; save(); }); if (!SITE.codes) wireDecoder($('[data-decoder]', box));
   const hints = () => {
     const n = c.hints;
     $('#hints').innerHTML = `${a.hints.slice(0, n).map(h => `<p><strong>Hint:</strong> ${esc(h)}</p>`).join('')}${n < 2 && !c.done ? `<p><button type="button" class="link" id="hint">${n ? 'Show another hint' : 'Show a hint'} (costs 5 points)</button></p>` : ''}`;
@@ -175,17 +176,17 @@ function tally() {
   const miss = alerts.filter(a => a.verdict === 'escalate' && saved.cases[a.id].verdict !== 'escalate').length, noise = alerts.filter(a => a.verdict !== 'escalate' && saved.cases[a.id].verdict === 'escalate').length;
   return { miss, noise };
 }
-const CHAIN = ['encoded-powershell-winword-exe', 'scheduled-task-user-path-fin-ws07', 'dns-tunnel-10-10-10-27', 'large-outbound-transfer-10-10-10-27', 'security-log-cleared-fin-ws07'];
-const STEP = ['A phishing document starts PowerShell and downloads a program', 'A scheduled task keeps that program running', 'The program talks to its owner through DNS lookups', '680 MB leaves for the address that served the download', 'The attacker clears the security log'];
+const CHAIN = SITE.chain || ['encoded-powershell-winword-exe', 'scheduled-task-user-path-fin-ws07', 'dns-tunnel-10-10-10-27', 'large-outbound-transfer-10-10-10-27', 'security-log-cleared-fin-ws07'];
+const STEP = SITE.steps || ['A phishing document starts PowerShell and downloads a program', 'A scheduled task keeps that program running', 'The program talks to its owner through DNS lookups', '680 MB leaves for the address that served the download', 'The attacker clears the security log'];
 const plural = (n, one, many) => `${n || 'no'} ${n === 1 ? one : many}`;
 function endOfShift() {
   const { miss, noise } = tally();
   return `<section class="end"><div class="wrap"><h1>Shift finished. Average score ${average()}.</h1>
     <p>You missed ${plural(miss, 'alert', 'alerts')} that needed escalating, and escalated ${plural(noise, 'alert', 'alerts')} that didn't.</p>
-    <p><strong>Five of these alerts were one break-in on FIN-WS07:</strong></p><dl class="chain">${CHAIN.map((id, i) => `<dt>${hm(alerts.find(a => a.id === id).last)}</dt><dd>${STEP[i]}</dd>`).join('')}</dl>
+    <p><strong>${SITE.chainIntro || 'Five of these alerts were one break-in on FIN-WS07:'}</strong></p><dl class="chain">${CHAIN.map((id, i) => `<dt>${hm(alerts.find(a => a.id === id).last)}</dt><dd>${STEP[i]}</dd>`).join('')}</dl>
     <div class="row"><button type="button" id="copy">Copy shift report</button><button type="button" id="reset">Start the shift again</button></div></div></section>`;
 }
-const report = () => `# Shift report, Kestrel Logistics, 14 December 2026\n\nFirst Shift practice. Average score ${average()}.\n\n` + alerts.map(a => { const c = saved.cases[a.id]; return `## ${hm(a.last)} ${det(a.detection).title}\n- Decision: ${VERDICT[c.verdict][0]}\n- Technique: ${c.technique}\n- Action: ${c.action}\n${c.note ? `- Note: ${c.note}\n` : ''}`; }).join('\n');
+const report = () => `# Shift report, Kestrel Logistics, ${SITE.date || '14 December 2026'}\n\n${SITE.name || 'First Shift'} practice. Average score ${average()}.\n\n` + alerts.map(a => { const c = saved.cases[a.id]; return `## ${hm(a.last)} ${det(a.detection).title}\n- Decision: ${VERDICT[c.verdict][0]}\n- Technique: ${c.technique}\n- Action: ${c.action}\n${c.note ? `- Note: ${c.note}\n` : ''}`; }).join('\n');
 async function copy(b, text) { try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Your browser blocked copying'; } }
 
 /* ---------- drills ---------- */
@@ -201,7 +202,7 @@ function check(d, r) {
 }
 function drillsPage() {
   const n = () => drills.filter(d => saved.drills[d.id]?.done).length;
-  $('#main').innerHTML = `<div class="wrap page"><h1>Learn to search the logs</h1><p>Ten questions on Monday's logs, from a simple count to a detection of your own. <strong id="dn">${n()} of ${drills.length} answered.</strong></p>
+  $('#main').innerHTML = `<div class="wrap page"><h1>Learn to search the logs</h1><p>${SITE.drillsIntro || "Ten questions on Monday's logs, from a simple count to a detection of your own."} <strong id="dn">${n()} of ${drills.length} answered.</strong></p>
     <details style="margin-top:20px"><summary>Search help</summary><div>${splBlock()}</div></details>
     ${drills.map((d, i) => { const s = saved.drills[d.id] || {}; return `<section class="drill${s.done ? ' done' : ''}" data-d="${d.id}" style="margin-top:${i ? 0 : 26}px"><div class="no">${i + 1}</div><div><h3>${esc(d.ask)}</h3><p class="sub">${esc(d.teaches)}</p>${searchBox('d-' + d.id, s.query || '')}
       <p class="v" role="status" style="margin-top:12px;font-weight:700">${s.done ? 'Correct.' : ''}</p><div class="row"><button type="button" class="link" data-hint>Show a hint</button><button type="button" class="link" data-answer>Show an answer</button></div><p class="h" style="margin-top:8px"></p></div></section>`; }).join('')}</div>`;
@@ -222,23 +223,25 @@ function handbookPage() {
   <section><h2>The company</h2>${companyBlock()}</section>
   <section><h2>Playbooks</h2>${Object.keys(playbooks).map(k => `<details><summary>${esc(bookTitle(k))}</summary><div>${md(playbooks[k])}</div></details>`).join('')}</section>
   <section><h2>Searching the logs</h2>${splBlock()}<p style="margin-top:14px">The search here covers the common parts of Splunk's language. It skips the rest, including timechart, join and subsearches.</p></section>
-  <section><h2>Base64 decoder</h2>${decoder('dec')}</section></div>`;
-  wireDecoder($('[data-decoder]'));
+  ${SITE.codes ? `<section><h2>Event and error codes</h2>${SITE.codes}</section>` : `<section><h2>Base64 decoder</h2>${decoder('dec')}</section>`}</div>`;
+  if (!SITE.codes) wireDecoder($('[data-decoder]'));
 }
+const rulesBlock = () => `<section><h2>The ${detections.length} detections</h2>${detections.map(d => `<details><summary>${esc(d.title)}</summary><div><p>${esc(d.about)}</p><pre>${esc(d.spl)}</pre><p><strong>Technique:</strong> ${esc(d.technique)}</p><p><strong>False positives:</strong> ${esc(d.false_positives)}</p></div></details>`).join('')}</section>`;
 function labPage() {
+  if (SITE.lab) { $('#main').innerHTML = `<div class="wrap page">${SITE.lab}${rulesBlock()}</div>`; return; }
   $('#main').innerHTML = `<div class="wrap page"><h1>Run the real thing at home</h1><p>The same logs and detections come as a home lab: Splunk, a weak server to attack and an attacker machine, all in Docker on your own computer.</p>
   <section><h2>Start it</h2><p>You need Docker, about 4 GB of free memory and an x86-64 computer.</p><pre>git clone https://github.com/prathampal/Splunk-SOC-Home-Lab.git
 cd Splunk-SOC-Home-Lab
 cp .env.example .env      # set a password and accept Splunk's terms
 docker compose up -d --build</pre><p>Open <code>http://localhost:8000</code>, then set off some alerts:</p><pre>docker compose run --rm attacker scan
 docker compose run --rm attacker brute-force</pre><p>The attacker can only reach the lab's own target. <a href="https://github.com/prathampal/Splunk-SOC-Home-Lab#readme">Read the full guide on GitHub</a>.</p></section>
-  <section><h2>The 12 detections</h2>${detections.map(d => `<details><summary>${esc(d.title)}</summary><div><p>${esc(d.about)}</p><pre>${esc(d.spl)}</pre><p><strong>Technique:</strong> ${esc(d.technique)}</p><p><strong>False positives:</strong> ${esc(d.false_positives)}</p></div></details>`).join('')}</section></div>`;
+  ${rulesBlock()}</div>`;
 }
 
 /* ---------- pages ---------- */
 let prev;
 function route() {
-  const h = location.hash.slice(1), page = { drills: drillsPage, handbook: handbookPage, lab: labPage }[h], isAlert = alerts.some(a => a.id === h);
+  const h = location.hash.slice(1), page = { drills: drillsPage, handbook: handbookPage, lab: labPage, ...(SITE.pages && Object.fromEntries(Object.entries(SITE.pages).map(([k, f]) => [k, () => f({ main: $('#main'), saved, save, copy, esc })]))) }[h], isAlert = alerts.some(a => a.id === h);
   page ? page() : shiftPage(h);
   for (const a of $$('.top nav a')) { if (a.hash.slice(1) === (page ? h : 'shift')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   if (prev !== undefined) { if (isAlert && innerWidth > 960) $('.desk').scrollIntoView(); else scrollTo(0, 0); $('#main').focus({ preventScroll: true }); }

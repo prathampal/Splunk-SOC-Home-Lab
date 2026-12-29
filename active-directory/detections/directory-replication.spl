@@ -1,0 +1,12 @@
+title: Directory replication by an account that is not a domain controller
+severity: critical
+technique: T1003.006 DCSync
+entity: SubjectUserName
+playbook: replication-theft
+schedule: */5 * * * *
+window: -10m
+about: Event ID 4662 using the right to replicate every directory change, passwords included. Domain controllers do this all day. Almost nothing else should.
+false_positives: The Microsoft Entra Connect sync account, which starts with MSOL_.
+---
+index=ad EventCode=4662 Properties=*1131f6ad-9c07-11d1-f79f-00c04fc2dcd2* NOT SubjectUserName=*$
+| stats count as requests values(SubjectLogonId) as logon_id min(_time) as first_seen max(_time) as last_seen by SubjectUserName host

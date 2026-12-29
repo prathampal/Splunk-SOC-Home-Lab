@@ -1,0 +1,12 @@
+title: Permissions changed on the domain or AdminSDHolder
+severity: critical
+technique: T1098 Account Manipulation
+entity: SubjectUserName
+playbook: directory-changes
+schedule: */5 * * * *
+window: -10m
+about: Event ID 5136 for the security descriptor of the domain itself, or of AdminSDHolder, the template for every administrator's permissions.
+false_positives: Rare. Exchange setup and directory sync setup change the domain's permissions once.
+---
+index=ad EventCode=5136 AttributeLDAPDisplayName=nTSecurityDescriptor (ObjectClass=domainDNS OR ObjectDN="CN=AdminSDHolder*")
+| stats values(ObjectDN) as object values(SubjectLogonId) as logon_id min(_time) as first_seen max(_time) as last_seen by SubjectUserName host

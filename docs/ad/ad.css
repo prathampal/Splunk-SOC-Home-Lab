@@ -1,0 +1,11 @@
+/* Second Shift: the blue line. Everything else comes from ../style.css */
+:root { --red: light-dark(#0a3fd6, #8aa8ff); --redbg: #0a3fd6 }
+.net { min-width: 860px; width: 100%; display: block } .map { margin-top: 24px; border-block: 6px solid var(--ink); padding-block: 8px }
+.net line { stroke: var(--red); stroke-width: 7 } .net line.fixedlink { stroke: var(--ink) } .net line.dead { stroke: var(--line); stroke-width: 4 } .net line.cut { stroke: var(--soft); stroke-width: 3; stroke-dasharray: 5 7 }
+.net .stop { fill: var(--bg); stroke: var(--ink); stroke-width: 5 } .net .lost { fill: var(--redbg); stroke: var(--redbg) }
+.net text { font: 700 15px Archivo, Arial, sans-serif; fill: var(--ink); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 6px; stroke-linejoin: round } .net text.why { font-weight: 400; font-size: 13.5px; fill: var(--soft); stroke-width: 14px }
+.net .badge { fill: var(--redbg) } .net .cutb { fill: var(--soft) } .net text.num { fill: #fff; stroke: none; font-size: 14px } .net .cutb + text.num { fill: var(--bg) }
+.fixes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 40px }
+.fixes label { display: grid; grid-template-columns: 32px 24px minmax(0, 1fr); gap: 4px 10px; padding: 14px 0; border-top: 1px solid var(--line); cursor: pointer }
+.fixes b { font-size: 24px; line-height: 1; font-weight: 800; font-stretch: 112%; color: var(--red) } .fixes input { width: 22px; height: 22px; margin: 0; accent-color: var(--redbg) } .fixes strong, .fixes small { display: block } .fixes small { font-size: 15px; color: var(--soft); margin-top: 2px }
+.verdict { font-size: 22px; font-weight: 700; margin: 20px 0 12px }

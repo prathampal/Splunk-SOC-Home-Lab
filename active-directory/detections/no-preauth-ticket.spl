@@ -1,0 +1,14 @@
+title: Ticket issued without pre-authentication
+severity: medium
+technique: T1558.004 AS-REP Roasting
+entity: src_ip
+pivot: IpAddress="*{}"
+playbook: kerberos-attacks
+schedule: */10 * * * *
+window: -20m
+about: Event ID 4768 with pre-authentication type 0. Part of the reply can be used to guess the account's password offline.
+false_positives: Old devices whose accounts must have pre-authentication turned off. Keep a list of them.
+---
+index=ad EventCode=4768 PreAuthType=0 Status=0x0
+| rex field=IpAddress "(?<src_ip>\d+\.\d+\.\d+\.\d+)$"
+| stats count as tickets values(TargetUserName) as accounts min(_time) as first_seen max(_time) as last_seen by src_ip host

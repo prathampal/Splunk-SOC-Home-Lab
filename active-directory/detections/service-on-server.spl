@@ -1,0 +1,12 @@
+title: New service installed on a server
+severity: high
+technique: T1569.002 Service Execution
+entity: host
+playbook: new-service
+schedule: */5 * * * *
+window: -10m
+about: Event ID 4697. Remote administration tools, and the attackers who copy them, run commands by installing a short-lived service.
+false_positives: Software installs and agent updates.
+---
+index=ad EventCode=4697
+| stats values(ServiceName) as service values(ServiceFileName) as program values(SubjectUserName) as installed_by values(SubjectLogonId) as logon_id min(_time) as first_seen max(_time) as last_seen by host

@@ -1,0 +1,146 @@
+{
+  "service-ticket-burst-svc-inventory": {
+    "verdict": "benign",
+    "hints": ["Look up the source address in the asset list.", "What runs every Tuesday at 03:00?"],
+    "query": "index=ad EventCode=4769 TargetUserName=svc_inventory* | stats count values(ServiceName) as services values(TicketEncryptionType) as encryption by IpAddress",
+    "actions": ["Close it and tune for svc_inventory from VULN01 during its window", "Disable svc_inventory and isolate VULN01", "Exclude svc_inventory from this rule everywhere", "Raise the rule's threshold to ten services"],
+    "why": "VULN01 contacts every Kerberos service on Tuesdays at 03:00 (CHG-2305), and it asked for AES tickets. Tune for the account, the address and the time together. Excluding the account everywhere would give an attacker who steals it a free pass.",
+    "note": "svc_inventory requested 6 service tickets from VULN01 (10.10.20.50) at 03:04, all AES. Matches CHG-2305. Benign. Suggest tuning for this account, address and window."
+  },
+  "kerberos-spray-10-10-20-15": {
+    "verdict": "contained",
+    "hints": ["What is 10.10.20.15, and who can reach it?", "Search for tickets issued (4768, status 0x0) to that address."],
+    "query": "index=ad IpAddress=*10.10.20.15 | stats count dc(TargetUserName) as accounts by EventCode Status",
+    "actions": ["Block the outside source at RDGW01, note that nothing succeeded, then close", "Isolate DC01 because it logged the failures", "Reset the password of every account that was tried", "Close it as normal Tuesday morning typing mistakes"],
+    "why": "22 accounts failed once each, 40 seconds apart. That is spraying. It came through the internet-facing gateway, so the real source is outside, in RDGW01's own logs. No ticket was ever issued to that address, so nobody got in.",
+    "note": "Password spray through RDGW01 (10.10.20.15), 08:06 to 08:20, 22 accounts, one try each, all status 0x18. No 4768 success from that address. Contained. Outside source to be found in the RDGW01 logs and blocked."
+  },
+  "no-preauth-ticket-10-10-20-40": {
+    "verdict": "benign",
+    "hints": ["Which account was it, and which machine?", "Read the approved services list."],
+    "query": "index=ad EventCode=4768 PreAuthType=0 | stats count values(IpAddress) as sources by TargetUserName",
+    "actions": ["Close it as the documented exception and tune for svc_mfp from PRN01", "Turn on pre-authentication for svc_mfp now", "Disable this rule, since printers trigger it", "Isolate PRN01 and reset svc_mfp"],
+    "why": "svc_mfp is the one account allowed without pre-authentication, and it was used from PRN01, where it belongs. Turning pre-authentication on without warning would break scanning. The same account from another machine is a different story.",
+    "note": "svc_mfp got tickets without pre-authentication from PRN01 through the day. Documented exception for old printers. Benign. Suggest tuning for this account and address."
+  },
+  "no-preauth-ticket-10-10-10-41": {
+    "verdict": "escalate",
+    "hints": ["Whose machine is 10.10.10.41, and would that person use these accounts?", "Look at what the same address did in the next ten minutes."],
+    "query": "index=ad IpAddress=*10.10.10.41 EventCode IN (4768, 4769) | sort _time | table _time EventCode TargetUserName ServiceName PreAuthType TicketEncryptionType",
+    "actions": ["Escalate, isolate OPS-WS04 and reset svc_archive and svc_mfp", "Close it as the documented svc_mfp exception", "Block 10.10.10.41 from the internet and keep watching", "Email t.nowak to ask about it, then wait"],
+    "why": "OPS-WS04 is an operations workstation. It asked for tickets for two service accounts in two seconds. One is the printer exception, but it was not used from PRN01, and svc_archive has no exception at all. Both passwords can now be guessed offline.",
+    "note": "OPS-WS04 (10.10.10.41, t.nowak) got tickets without pre-authentication for svc_archive and svc_mfp at 09:33. No reason for either. AS-REP roasting. Escalated. Recommend isolating OPS-WS04 and resetting both accounts."
+  },
+  "service-ticket-burst-t-nowak": {
+    "verdict": "escalate",
+    "hints": ["Compare the encryption type with the inventory scan at 03:04.", "Would one person open six services in five seconds?"],
+    "query": "index=ad EventCode=4769 TargetUserName=t.nowak* | sort _time | table _time ServiceName TicketEncryptionType IpAddress",
+    "actions": ["Escalate, isolate OPS-WS04 and reset all six service accounts", "Reset t.nowak's password and close", "Close it, because any user is allowed to ask for tickets", "Reset only svc_sql, the most important one"],
+    "why": "Six service tickets in five seconds, all RC4, when every ordinary ticket that day is AES. RC4 is quicker to guess. Asking is allowed for any user, which is why this works. The passwords at risk belong to the service accounts, so resetting t.nowak alone does not help.",
+    "note": "t.nowak requested 6 RC4 service tickets from OPS-WS04 at 09:41 within 5 seconds. Kerberoasting, 8 minutes after AS-REP roasting from the same machine. Escalated. Recommend isolation and long random passwords for all six service accounts."
+  },
+  "computer-account-created-t-nowak": {
+    "verdict": "escalate",
+    "hints": ["Compare the name with the computers in the change calendar.", "What had this account done 11 minutes earlier?"],
+    "query": "index=ad SubjectUserName=t.nowak | table _time EventCode TargetUserName host",
+    "actions": ["Escalate with the OPS-WS04 incident and disable the new computer account", "Close it, because the domain lets users add computers", "Delete the computer account yourself and close", "Ask the helpdesk to add it to the asset list"],
+    "why": "CHG-2309 covers h.mori and three named laptops, not t.nowak and DESKTOP-9QK2. The domain does allow it, but that default is what attackers rely on. Disabling the account stops it being used and keeps the evidence.",
+    "note": "t.nowak created computer account DESKTOP-9QK2$ at 09:52. Not in CHG-2309. Follows Kerberoasting from the same user. Escalated as part of the OPS-WS04 incident. Recommend disabling it and setting the machine account quota to 0."
+  },
+  "privileged-group-change-svc-sql": {
+    "verdict": "escalate",
+    "hints": ["Who was added, and who did the adding?", "Find the 4624 logon with the same logon ID."],
+    "query": "index=ad (SubjectLogonId=0x5a3e91 OR TargetLogonId=0x5a3e91) | sort _time | table _time EventCode IpAddress TargetUserName MemberName ObjectDN",
+    "actions": ["Escalate, disable svc_sql and isolate OPS-WS04", "Remove svc_sql from the group and close", "Ask the database team whether it was planned", "Restart SQL01 to end the session"],
+    "why": "svc_sql added itself to Server Admins, and the logon came from OPS-WS04, not SQL01. Its password was guessed from the ticket requested at 09:41. Removing it from the group is not enough: whoever has the password can add it back.",
+    "note": "svc_sql added itself to Server Admins at 10:34. Logon 0x5a3e91 came from OPS-WS04 (10.10.10.41). Service account compromised after Kerberoasting. Escalated. Recommend disabling svc_sql and isolating OPS-WS04."
+  },
+  "protected-object-permissions-svc-sql": {
+    "verdict": "escalate",
+    "hints": ["Which object was changed?", "What does changing the domain's permissions let an account do next?"],
+    "query": "index=ad SubjectUserName=svc_sql | sort _time | table _time EventCode ObjectDN AttributeLDAPDisplayName Properties",
+    "actions": ["Escalate as critical, disable svc_sql and record the new permission before it is reversed", "Close it as a duplicate of the group change", "Reverse the permission yourself, then close", "Wait to see whether svc_sql uses it"],
+    "why": "Four minutes after joining Server Admins, svc_sql changed the permissions of the domain itself. That is how an account gives itself the right to copy every password. Waiting costs three minutes you do not have: replication starts at 10:41.",
+    "note": "svc_sql changed the security descriptor of DC=ad,DC=kestrel,DC=test at 10:38, same logon as the group change. Likely granting replication rights. Escalated as critical."
+  },
+  "directory-replication-svc-sql": {
+    "verdict": "escalate",
+    "hints": ["Compare this account with the other one that replicates.", "Follow the logon ID to an address."],
+    "query": "index=ad EventCode=4662 | stats count min(_time) as first max(_time) as last by SubjectUserName",
+    "actions": ["Call the incident lead now, isolate OPS-WS04 and plan a double krbtgt reset", "Reset svc_sql and close", "Isolate SQL01, where svc_sql runs", "Tune the rule, since the sync account does the same thing"],
+    "why": "A database account copied the directory's secrets. Every password hash, including krbtgt, has to be treated as stolen. Resetting svc_sql changes nothing about what already left. SQL01 is not involved: the logon came from OPS-WS04.",
+    "note": "DCSync by svc_sql at 10:41, 3 requests, logon 0x5a3e91 from OPS-WS04. All domain credentials presumed stolen. Incident lead called. Recommend isolating OPS-WS04, disabling svc_sql and resetting krbtgt twice."
+  },
+  "service-on-server-dc01": {
+    "verdict": "escalate",
+    "hints": ["Look at the program's name and folder.", "Where did Administrator log on from?"],
+    "query": "index=ad (SubjectLogonId=0x71c0d4 OR TargetLogonId=0x71c0d4) | sort _time | table _time EventCode IpAddress TargetUserName ServiceName ServiceFileName ObjectDN",
+    "actions": ["Escalate as a domain takeover, isolate OPS-WS04 and keep the service as evidence", "Delete the service and its file, then close", "Reboot DC01 to clear it", "Close it, because Administrator is allowed to install services"],
+    "why": "The emergency Administrator account logged on from an operations workstation and installed a service with a random name on a domain controller. It came 17 minutes after the passwords were copied. The attacker now controls the domain.",
+    "note": "Service XkqTzB (%SystemRoot%\\XkqTzB.exe) installed on DC01 at 10:58 by Administrator, logon 0x71c0d4 from OPS-WS04. Remote execution with stolen credentials. Domain compromised. Escalated."
+  },
+  "protected-object-permissions-administrator": {
+    "verdict": "escalate",
+    "hints": ["What is AdminSDHolder for? The playbook says.", "Compare the logon ID with the service alert on DC01."],
+    "query": "index=ad EventCode=5136 AttributeLDAPDisplayName=nTSecurityDescriptor | sort _time | table _time SubjectUserName SubjectLogonId ObjectDN",
+    "actions": ["Escalate, record the change and check every administrator account's permissions", "Reset the Administrator password and close", "Close it as routine administrator work", "Turn off the hourly AdminSDHolder process"],
+    "why": "AdminSDHolder is the template copied onto every administrator account each hour. A permission hidden there comes back after a clean-up. It is the same logon as the service on DC01, so this is the attacker making sure they can return.",
+    "note": "Administrator changed the AdminSDHolder permissions at 11:07, logon 0x71c0d4 from OPS-WS04. Persistence. Escalated. Clean-up must include AdminSDHolder and every account it protects."
+  },
+  "computer-account-created-h-mori": {
+    "verdict": "benign",
+    "hints": ["Check the change calendar for late morning.", "Do the names match, or only the time?"],
+    "query": "index=ad EventCode=4741 SubjectUserName=h.mori | sort _time | table _time TargetUserName",
+    "actions": ["Record CHG-2309 and close", "Disable all three computer accounts", "Ask h.mori to stop adding computers", "Escalate with the OPS-WS04 incident"],
+    "why": "The person, the time and all three names match CHG-2309. Matching only the time would not be enough, on a day when someone else also created a computer.",
+    "note": "h.mori created OPS-LT21$, OPS-LT22$ and OPS-LT23$ between 11:41 and 12:04. Matches CHG-2309 in person, time and names. Benign."
+  },
+  "group-policy-change-r-banerjee": {
+    "verdict": "benign",
+    "hints": ["Which change covers a policy at this time?", "Did the edit come from r.banerjee's own machine?"],
+    "query": "index=ad SubjectUserName=r.banerjee EventCode=5136 | table _time ObjectDN SubjectLogonId",
+    "actions": ["Record CHG-2312 and close", "Restore the policy from backup", "Escalate, because policies reach every machine", "Remove r.banerjee's right to edit policies"],
+    "why": "r.banerjee is the one person who edits policies, the time fits CHG-2312, and the logon came from IT-WS01. After a morning like this one, checking the source machine is worth the extra minute.",
+    "note": "r.banerjee edited a policy at 13:12 from IT-WS01 (10.10.10.12). Matches CHG-2312. Benign."
+  },
+  "privileged-group-change-r-banerjee": {
+    "verdict": "benign",
+    "hints": ["Who was added, and to which group?", "Read CHG-2311."],
+    "query": "index=ad EventCode=4728 SubjectUserName=r.banerjee | table _time TargetUserName MemberName SubjectLogonId",
+    "actions": ["Record CHG-2311 and close", "Remove n.patel from the group", "Disable r.banerjee until it is explained", "Escalate with the svc_sql group change"],
+    "why": "The person, the new member, the group and the time all match CHG-2311, and the logon came from IT-WS01. It is the same rule and the same group as the svc_sql alert, with the opposite answer.",
+    "note": "r.banerjee added n.patel to Server Admins at 14:06 from IT-WS01. Matches CHG-2311. Benign."
+  },
+  "service-on-server-fs01": {
+    "verdict": "benign",
+    "hints": ["Where is the program stored?", "Is any software work planned on FS01?"],
+    "query": "index=ad host=FS01 EventCode=4697 | table _time SubjectUserName ServiceName ServiceFileName",
+    "actions": ["Record CHG-2314 and close", "Isolate FS01", "Remove the service and tell svc_deploy's owner", "Escalate with the DC01 service"],
+    "why": "The service, its folder and the installing account all match the planned EndpointMgr update (CHG-2314). Compare it with the service on DC01: random name, Windows folder, emergency account.",
+    "note": "EndpointMgr service installed on FS01 at 15:18 by svc_deploy, path under Program Files. Matches CHG-2314. Benign."
+  },
+  "group-policy-change-h-mori": {
+    "verdict": "escalate",
+    "hints": ["Who is allowed to edit policies?", "Match the logon ID to an address. Is it h.mori's machine?"],
+    "query": "index=ad (SubjectLogonId=0x9e44b7 OR TargetLogonId=0x9e44b7) | sort _time | table _time EventCode TargetUserName IpAddress ObjectDN",
+    "actions": ["Escalate, disable h.mori's account and have the policy compared with its backup", "Close it, because helpdesk is part of IT", "Ask h.mori to raise a change afterwards", "Discipline h.mori for breaking the rules"],
+    "why": "There is no change for this, and h.mori did not do it. The logon came from OPS-WS04, the attacker's machine, using a password copied at 10:41. The Default Domain Policy applies to every machine, so this could run a program on all of them. OPS-WS04 should have been isolated hours ago.",
+    "note": "Default Domain Policy edited at 16:48 as h.mori, logon 0x9e44b7 from OPS-WS04, not HD-WS02. No change. Stolen account. Escalated. Recommend disabling h.mori, comparing the policy with backup and isolating OPS-WS04 now."
+  },
+  "key-or-delegation-change-msol-7f3c21ab92d4": {
+    "verdict": "benign",
+    "hints": ["What does this account do? Check the approved services.", "Which attribute was changed, and on whose account?"],
+    "query": "index=ad EventCode=5136 AttributeLDAPDisplayName=msDS-KeyCredentialLink | table _time SubjectUserName ObjectDN",
+    "actions": ["Close it as Windows Hello enrolment and tune for this account and attribute", "Remove the new keys from both accounts", "Disable the sync account", "Exclude the sync account from every rule"],
+    "why": "When someone sets up Windows Hello, the sync account writes their key to the directory. That is its job. Tune for this attribute only: the sync account is powerful, so its other activity still needs watching.",
+    "note": "MSOL_7f3c21ab92d4 wrote sign-in keys for a.silva and j.kim, 15:32 and 17:10. Windows Hello enrolment through Entra Connect. Benign."
+  },
+  "directory-replication-msol-7f3c21ab92d4": {
+    "verdict": "benign",
+    "hints": ["The account's name says what it is. Check the approved services.", "Is it regular? Does it always come from SYNC01?"],
+    "query": "index=ad TargetUserName=MSOL_7f3c21ab92d4 EventCode=4624 | stats count by IpAddress",
+    "actions": ["Close it and tune for this account while it logs on from SYNC01", "Disable the sync account", "Turn the replication rule off", "Reset krbtgt twice"],
+    "why": "Entra Connect copies password hashes to the cloud, so it needs the replication right and uses it every two minutes. All its logons come from SYNC01. If it ever logs on from elsewhere, treat it as critical, because it can copy everything.",
+    "note": "MSOL_7f3c21ab92d4 replicated every 2 minutes all day, with every logon from SYNC01 (10.10.20.9). Expected Entra Connect password sync. Benign."
+  }
+}
